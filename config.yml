@@ -1,0 +1,120 @@
+# IMPORTANT for COLAB:
+# If you're using google colab and drive make sure to move this yml file to the
+# import files area outside drive, just at the root
+
+# PATHS ------------------------------------------------
+project_dir: 'C:\Users\Pilares\Documents\chess_ai\'
+# the ABSOULTE path to the project.
+
+dataset_dir: 'C:\Users\Pilares\Pictures\cclr\train\'
+# make sure you import the train directory path located inside the cclr dataset
+# do NOT import the path of the cclr dataset itself
+
+models_dir: 'C:\Users\Pilares\Documents\chess_ai\models\'
+
+data_dir: 'C:\Users\Pilares\Documents\chess_ai\data\'
+
+model: 'C:\Users\Pilares\Documents\chess_ai\models\model_1x24x1000.pt'
+
+arrays_dir: 'C:\Users\Pilares\Documents\chess_ai\arrays\'
+
+# TRAINING ---------------------------------------
+num_epochs: 2
+# int: default 40 or 80
+
+num_blocks: 1
+# int: default 10 or 20 for the competition 1 or 2
+
+num_filters: 24
+# int: default 128 or 256 for the competition 26 or 28
+
+num_workers: 2
+# int: default 48
+
+batch_size: 16
+# int: default 256
+
+logmode: True
+# boolean: True if you want to print training process messages
+
+cuda: False
+# boolean: True if you're running it in a gpu
+
+xnor_net: True
+# boolean: True if you want to use xnor model
+
+load_from_existing_model: True
+# boolean: True if you want to continue the training of a model that you specify in the model key
+
+store_values: True
+# boolean: True if you want to store the numpy arrays during training
+
+chessnut: False
+# boolean: True if you want to us the Chessnut library encoder instead of the Chess library encoder
+
+# PLAYING ---------------------------------------
+mode: 'h'
+# text: h if you want to play against the ai
+
+color: 'w'
+# text: w if you want to play white or b if you want to play with black
+
+rollouts: 10
+# int: default 10
+
+threads: 1
+# int: number of process, default: 1
+
+fen: None
+# text or None: a fen string of the position where you want to start the game
+
+verbose: False
+# boolean: True if you want to print terminal messages
+
+
+# ALPHANET ------------------------------------------
+# resnet
+resnet_kernel_size: 3
+# int: default 3
+
+resnet_stride: 1
+# int: default 1
+
+resnet_padding: 1
+# int: default 1
+
+# value_head
+value_conv_kernel_size: 1
+# int: default 1
+
+value_conv_output_channels: 1
+# int: default 1
+
+value_linear_in: 64
+# int: default 64
+
+value_linear_mid: 256
+# int: default 256
+
+value_linear_out: 1
+# int: default 1
+
+# policy_head
+policy_conv_output_channels: 1
+# int: default 2
+
+policy_conv_kernel_size: 1
+# int: default 1
+
+policy_linear_input_channels: 64
+# int: default 128 (came from policy_conv_output_channels x chess board height x chess board width)
+
+policy_linear_output_channels: 4608
+# int: default 4608 came from moveIdx (int) index of the encoded target move of encoder, then should be fixed!
+
+# alpha zero net
+input_planes: 16
+# int: default 16, the coder tells us it should probably be fixed
+
+alpha_kernel_size: 3
+# int: default 3
