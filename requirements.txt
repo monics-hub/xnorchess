@@ -1,5 +1,4 @@
-numpy==2.0.0
-torch==2.5.1
-chess==1.11.1
-yaml==6.0.2
-tqdm ==4.67.1
+torch>=2.5
+numpy>=2.0
+chess>=1.11
+PyYAML>=6.0

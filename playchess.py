@@ -1,141 +1,105 @@
-import chess
+"""
+Play in the terminal against the bot (or watch it play itself).
+
+    python3 playchess.py [--config configs/<name>.yml] [--model path.pt]
+                         [--mode h|s|p] [--color w|b] [--rollouts N] [--verbose]
+
+Defaults come from the PLAYING section of the config. Enter your moves in UCI
+notation (e2e4, e7e8q). For a graphical board and matches against linrock's
+engine use uci.py through the minifish arena (see MANUAL.md).
+"""
+import settings
+settings.use_config_from_argv()
+
+import argparse
 import time
-import yaml
+
+import chess
 import torch
-import sys
 
-with open('config.yml', 'r') as file:
-    config = yaml.safe_load(file)
-xnor_net = config["xnor_net"]
-cuda = config["cuda"]
-sys.path.append(config["project_dir"])
-import MCTS as MCTS
-import alpha_net
+import MCTS
+from model_io import load_model
+from settings import config
 
 
-def tolist(move_generator):
-    """
-    Change an iterable object of moves to a list of moves.
-    Args:
-        move_generator (Mainline object) iterable list of moves
-    Returns:
-        moves (list of chess.Move) list version of the input moves
-    """
-    moves = []
-    for move in move_generator:
-        moves.append(move)
-    return moves
-
-
-def main(modelFile, mode, color, num_rollouts, num_threads, fen, verbose):
-    #prepare neural network
-    alphaZeroNet = alpha_net.AlphaZeroNet(1, 20)
-    #toggle for cpu/gpu
-    if cuda:
-        weights = torch.load(modelFile)
-    else:
-        weights = torch.load(modelFile, map_location=torch.device('cpu'))
-    alphaZeroNet.load_state_dict(weights)
-
-    if cuda:
-        alphaZeroNet = alphaZeroNet.cuda()
-
-    for param in alphaZeroNet.parameters():
-        param.requires_grad = False
-
-    alphaZeroNet.eval()
-   
-    #create chess board object
-    if fen:
-        board = chess.Board(fen)
-    else:
-        board = chess.Board()
-
-    #play chess moves
-    while True:
-        if board.is_game_over():
-            #If the game is over, output the winner and wait for user input to continue
-            print( 'Game over. Winner: {}'.format(board.result()))
-            board.reset_board()
-            c = input( 'Enter any key to continue ' )
-
-        #Print the current state of the board
-        if board.turn:
-            print( 'White\'s turn' )
-        else:
-            print( 'Black\'s turn' )
-        print( board )
-
-        if mode == 'h' and board.turn == color:
-            #If we are in human mode and it is the humans turn, play the move specified from stdin
-            move_list = tolist(board.legal_moves)
-            idx = -1
-
-            while not (0 <= idx and idx < len(move_list)):
-                string = input('Choose a move')
-                for i, move in enumerate(move_list):
-                    if str(move) == string:
-                        idx = i
-                        break
-            board.push( move_list[idx])
-
-        else:
-            #In all other cases the AI selects the next move
-            starttime = time.perf_counter()
-            with torch.no_grad():
-                root = MCTS.Root(board, alphaZeroNet)
-                for i in range(num_rollouts):
-                    root.parallelRollouts(board.copy(), alphaZeroNet, num_threads)
-
-            endtime = time.perf_counter()
-            elapsed = endtime - starttime
-            Q = root.getQ()
-            N = root.getN()
-            nps = N / elapsed
-            same_paths = root.same_paths
-       
-            if verbose:
-                #In verbose mode, print some statistics
-                print( root.getStatisticsString() )
-                print( 'total rollouts {} Q {:0.3f} duplicate paths {} elapsed {:0.2f} nps {:0.2f}'.format( int( N ), Q, same_paths, elapsed, nps ) )
-     
-            edge = root.maxNSelect()
-            bestmove = edge.getMove()
-            print( 'best move {}'.format(str(bestmove)))
-            board.push( bestmove )
-
-        if mode == 'p':
-            #In profile mode, exit after the first move
-            break
-
-
-def parseColor( colorString ):
+def parseColor(colorString):
     """
     Maps 'w' to True and 'b' to False.
     Args:
         colorString (string) a string representing white or black
     """
-
-    if colorString == 'w' or colorString == 'W':
+    if colorString in ("w", "W"):
         return True
-    elif colorString == 'b' or colorString == 'B':
+    if colorString in ("b", "B"):
         return False
-    else:
-        print('Unrecognized argument for color')
-        exit()
+    raise SystemExit(f"Unrecognized color {colorString!r}: use w or b")
 
 
+def think(board, net, num_rollouts, num_threads, verbose):
+    """MCTS search from `board`; returns the most visited move."""
+    starttime = time.perf_counter()
+    with torch.no_grad():
+        root = MCTS.Root(board, net)
+        for _ in range(num_rollouts):
+            root.parallelRollouts(board.copy(), net, num_threads)
+    elapsed = time.perf_counter() - starttime
+    if verbose:
+        N = root.getN()
+        print(root.getStatisticsString())
+        print('total rollouts {} Q {:0.3f} duplicate paths {} elapsed {:0.2f} nps {:0.2f}'.format(
+            int(N), root.getQ(), root.same_paths, elapsed, N / elapsed))
+    return root.maxNSelect().getMove()
 
-if __name__=='__main__':
-    with open('config.yml', 'r') as file:
-        config = yaml.safe_load(file)
 
-    model = config["model"]
-    mode = config["mode"]
-    color = parseColor(config["color"])
-    rollouts = config["rollouts"]
-    threads = config["threads"]
-    fen = config["fen"]
-    verbose = config["verbose"]
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--config")
+    parser.add_argument("--model", help="checkpoint (default: `model` in the config)")
+    parser.add_argument("--mode", choices=["h", "s", "p"], default=config["mode"])
+    parser.add_argument("--color", default=config["color"])
+    parser.add_argument("--rollouts", type=int, default=int(config["rollouts"]))
+    parser.add_argument("--threads", type=int, default=int(config["threads"]))
+    parser.add_argument("--fen", default=config.get("fen"))
+    parser.add_argument("--verbose", action="store_true", default=bool(config["verbose"]))
+    args = parser.parse_args()
 
-    main(model, mode, color, rollouts, threads, fen, verbose)
+    torch.set_num_threads(int(config["uci_torch_threads"]))
+    net = load_model(args.model)
+    color = parseColor(args.color)
+    fen = args.fen if args.fen not in (None, "", "None", "null") else None
+    board = chess.Board(fen) if fen else chess.Board()
+    print(f"model: {args.model or config['model']}  "
+          f"({config['num_blocks']}x{config['num_filters']}, xnor={config['xnor_net']})")
+
+    while True:
+        if board.is_game_over(claim_draw=True):
+            print(board)
+            print('Game over. Result: {}'.format(board.result(claim_draw=True)))
+            if args.mode != 'h':
+                break
+            input('Press Enter for a new game ')
+            board = chess.Board(fen) if fen else chess.Board()
+
+        print('White\'s turn' if board.turn else 'Black\'s turn')
+        print(board)
+
+        if args.mode == 'h' and board.turn == color:
+            legal = {m.uci(): m for m in board.legal_moves}
+            move = None
+            while move is None:
+                text = input('Your move (e.g. e2e4): ').strip()
+                move = legal.get(text)
+                if move is None:
+                    print('Illegal move. Legal moves: ' + ' '.join(sorted(legal)))
+            board.push(move)
+        else:
+            move = think(board, net, args.rollouts, args.threads, args.verbose)
+            print('best move {}'.format(board.san(move)))
+            board.push(move)
+
+        if args.mode == 'p':
+            break
+
+
+if __name__ == '__main__':
+    main()

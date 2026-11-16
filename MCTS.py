@@ -2,18 +2,31 @@
 import math
 from threading import Thread
 import time
-import sys
-import yaml
 
-with open('config.yml', 'r') as file:
-    config = yaml.safe_load(file)
-sys.path.append(config["project_dir"])
+from settings import config
 xnor_net = config["xnor_net"]
 chessnut = config["chessnut"]
 if chessnut:
     import chessnut_encoder as encoder
 else:
     import encoder
+
+
+def isDraw(board):
+    """
+    Draws the Kaggle arena applies automatically, which the move generator does
+    not see: threefold repetition, the 50-move rule and insufficient material.
+    """
+    return (board.is_insufficient_material() or board.halfmove_clock >= 100
+            or board.is_repetition(3))
+
+
+def terminalQ(board):
+    """
+    Win probability, for the side to move, of a position where the game is over:
+    0 if it has been checkmated, 0.5 for every kind of draw.
+    """
+    return 0. if board.is_checkmate() else 0.5
 
 
 def calcUCT( edge, N_p ):
@@ -65,6 +78,15 @@ class Node:
             edge = Edge( move, move_probabilities[ idx ] )
             self.edges.append( edge )
 
+
+    @classmethod
+    def terminal(cls, q):
+        """A node without moves (used for draws by rule), worth q to its side to move."""
+        node = cls.__new__(cls)
+        node.N = 1.
+        node.sum_Q = q
+        node.edges = []
+        return node
 
     def getN(self):
         """
@@ -225,6 +247,14 @@ class Edge:
             return False
 
 
+    def expandDraw(self):
+        """Attach a terminal draw node. Returns True if the edge was unexpanded."""
+        if self.child == None:
+            self.child = Node.terminal(0.5)
+            return True
+        return False
+
+
     def getChild(self):
         """
         Returns:
@@ -325,18 +355,18 @@ class Root( Node ):
         self.selectTask(board, node_path, edge_path)
         edge = edge_path[-1]
 
-        if edge != None:
+        if edge != None and isDraw(board):
+            edge.expandDraw()
+            new_Q = 0.5
+
+        elif edge != None:
             value, move_probabilities = encoder.callNeuralNetwork( board, neuralNetwork )
             new_Q = value / 2. + 0.5
             edge.expand(board, new_Q, move_probabilities)
             new_Q = 1. - new_Q
 
         else:
-            winner = encoder.parseResult( board.result() )
-            if not board.turn:
-                winner *= -1
-
-            new_Q = float( winner ) / 2. + 0.5
+            new_Q = terminalQ(board)
         last_node_idx = len( node_path ) - 1
             
         for i in range( last_node_idx, -1, -1 ):
@@ -378,25 +408,35 @@ class Root( Node ):
         for i in range(num_parallel_rollouts):
             threads[ i ].join()
 
-        values, move_probabilities = encoder.callNeuralNetworkBatched(boards, neuralNetwork)
+        # Only leaves that need the network are sent to it (draws by rule and
+        # finished games are scored directly).
+        draws = [edge_paths[i][-1] != None and isDraw(boards[i]) for i in range(num_parallel_rollouts)]
+        needs_net = [i for i in range(num_parallel_rollouts)
+                     if edge_paths[i][-1] != None and not draws[i]]
+        if needs_net:
+            values, move_probabilities = encoder.callNeuralNetworkBatched(
+                [boards[i] for i in needs_net], neuralNetwork)
+        net_out = {i: k for k, i in enumerate(needs_net)}
 
         for i in range(num_parallel_rollouts):
             edge = edge_paths[i][-1]
             board = boards[i]
-            value = values[i]
-            if edge != None:
-                new_Q = value / 2. + 0.5
+            if edge != None and draws[i]:
+                if not edge.expandDraw():
+                    self.same_paths += 1
+                new_Q = 0.5
+
+            elif edge != None:
+                k = net_out[i]
+                new_Q = values[k] / 2. + 0.5
                 isunexpanded = edge.expand( board, new_Q,
-                        move_probabilities[ i ] )
+                        move_probabilities[ k ] )
                 if not isunexpanded:
                     self.same_paths += 1
                 new_Q = 1. - new_Q
-                
+
             else:
-                winner = encoder.parseResult(board.result())
-                if not board.turn:
-                    winner *= -1
-                new_Q = float(winner) / 2. + 0.5
+                new_Q = terminalQ(board)
             last_node_idx = len(node_paths[i]) - 1
             
             for r in range(last_node_idx, -1, -1):

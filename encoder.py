@@ -1,11 +1,11 @@
 import chess
 import numpy as np
 import torch
-import sys, yaml
+import sys
 
-with open('config.yml', 'r') as file:
-    config = yaml.safe_load(file)
+from settings import config
 cuda = config["cuda"]
+MAX_LEGAL_MOVES = 256   # chess positions have at most 218 legal moves
 
 
 
@@ -289,7 +289,7 @@ def decodePolicyOutput(board, policy):
         board (chess.Board) the board
         policy (numpy.array) the policy output
     """
-    move_probabilities = np.zeros(200, dtype=np.float32)
+    move_probabilities = np.zeros(MAX_LEGAL_MOVES, dtype=np.float32)
     num_moves = 0
 
     for idx, move in enumerate(board.legal_moves):
@@ -354,7 +354,7 @@ def callNeuralNetworkBatched(boards: list, neuralNetwork: torch.nn.Module):
         inputs = inputs.cuda()
         masks = masks.cuda()
     value, policy = neuralNetwork(inputs, policyMask=masks)
-    move_probabilities = np.zeros((num_inputs, 200), dtype=np.float32)
+    move_probabilities = np.zeros((num_inputs, MAX_LEGAL_MOVES), dtype=np.float32)
     value = value.cpu().numpy().reshape((num_inputs))
     policy = policy.cpu().numpy()
 

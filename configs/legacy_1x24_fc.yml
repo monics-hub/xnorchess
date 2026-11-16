@@ -1,0 +1,8 @@
+# Your original 2025 bot: model_1x24x1000.pt (binary weights, 1 block x 24
+# filters, big fully-connected policy head, no batch norm in the residual block).
+# Use it to play the old checkpoint with the input-encoding bug fixed.
+base: ../config.yml
+model: ../models/model_1x24x1000.pt
+policy_head: fc
+resnet_batchnorm: False
+run_name: legacy_1x24_fc

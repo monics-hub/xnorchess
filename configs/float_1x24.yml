@@ -1,0 +1,6 @@
+# Same shape as the default bot but full precision (no binarisation): the
+# reference that tells you how much strength binarisation costs.
+base: ../config.yml
+xnor_net: False
+run_name: float_1x24
+model: ../models/float_1x24/latest.pt

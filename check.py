@@ -1,5 +1,10 @@
-import numpy as np
-file = "arrays\\value0_input.bin"
+import os
 
-array = np.fromfile(file, dtype=float, count=-1, sep='')
-print(array.ndim)
+import numpy as np
+
+from settings import config
+
+file = os.path.join(config["data_dir"], "value0_input.bin")
+
+array = np.fromfile(file, dtype=np.float32, count=-1, sep='')   # dumps are float32
+print(array.ndim, array.shape)

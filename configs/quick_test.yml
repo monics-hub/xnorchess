@@ -1,0 +1,11 @@
+# Tiny end-to-end run to check the pipeline works (minutes, not hours).
+# Writes to its own folders so it never touches the real dataset or models.
+base: ../config.yml
+prepared_dir: ../data/ccrl_quick
+max_train_games: 20000
+max_test_games: 2000
+num_epochs: 1
+val_positions: 5000
+log_every: 50
+run_name: quick_test
+model: ../models/quick_test/latest.pt

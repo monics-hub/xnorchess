@@ -2,16 +2,14 @@ import numpy as np
 import bits_to_text as bits
 import struct
 import sys
-import yaml
 import sys
 import io
 
-with open('config.yml', 'r') as file:
-    config = yaml.safe_load(file)
+import os
+from settings import config
 xnor_net = config["xnor_net"]
-sys.path.append(config["project_dir"])
-arrays_dir = config["arrays_dir"]
-data_dir = config["data_dir"]
+arrays_dir = os.path.join(config["arrays_dir"], "")
+data_dir = os.path.join(config["data_dir"], "")
 
 def analyze(file_name, file_new_name, mode, dim_data = None, get_abs = False):
     array = np.load(arrays_dir+file_name+".npy")
@@ -41,7 +39,9 @@ def analyze(file_name, file_new_name, mode, dim_data = None, get_abs = False):
             file.write(text)
 
     if mode == "policy_linear_weight_alphas":
-      data = array.flatten()
+      # one scale per output row: every weight of a binary row is +-alpha, so
+      # |W[row, 0]| is the row's alpha (4608 values, not all 294,912 weights)
+      data = np.abs(array.reshape(array.shape[0], -1)[:, 0])
       data = data * 10000
       data = data.round().astype('int')
       data = np.abs(data)
@@ -83,8 +83,10 @@ def analyze_all():
     analyze("policy2_batch_weight", "a_p2bw", "alpha")
     analyze("policy2_batch_variance", "a_p2bv", "alpha")
     analyze("policy2_batch_mean", "a_p2bm", "alpha")
-    analyze("policy5_linear_weight", "s_p5la", "policy_linear_weight_alphas")
+    analyze("policy5_linear_weight", "f_p5la.bin", "policy_linear_weight_alphas")  # read by cpp/decoder.cpp
     analyze("policy5_linear_weight", "b_p5lm", "b_matrix")
+    analyze("alpha1_conv_weight", "f_a1ca", "float_list", "array[:, 0, 0, 0]", True)
+    analyze("alpha1_conv_weight", "b_a1cm", "b_matrix")
     analyze("alpha1_conv_bias", "f_a1cb", "float_list", None)
     analyze("alpha2_batch_bias", "f_a2bb", "float_list", None)
     analyze("alpha2_batch_mean", "f_a2bm", "float_list", None)
@@ -118,6 +120,9 @@ class PrintToFile:
 
 
 
-analyze("policy1_conv_weight", "b_p1cm", "b_matrix")
+# Exports the legacy (policy_head: fc) network dumped with store_values: True
+# into the text/bin files read by the C++ code in cpp/.
+if __name__ == "__main__":
+    analyze_all()
 #with PrintToFile('output.txt'):
 #  analyze_dimentions()

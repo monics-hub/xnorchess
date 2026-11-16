@@ -32,17 +32,15 @@ def split_string(input_string: str, size: int) -> list:
 def file_to_array(file_path, b_matrix = False):
     f = open(file_path, "r")
     text =  f.read()
+    # Header written by bits_to_text.b_matrix_to_text: the number of dimensions
+    # (1 digit) followed by every dimension as 4 decimal digits, e.g. "246080064".
     dim = int(text[0])
-    shapes = []
-    for i in range(dim):
-        char_index = i * 2
-        shape = text[char_index + 1] + text[char_index + 2]
-        binary = text_to_binary(shape)
-        shape = binary_to_int(binary)
-        shapes.append(shape)
-    data_index = (dim*2) + 1
+    shapes = [int(text[1 + 4 * i: 5 + 4 * i]) for i in range(dim)]
+    data_index = 1 + 4 * dim
     data = text[data_index:]
     data = text_to_binary(data)
+    if b_matrix:
+        data = data[:int(np.prod(shapes))]     # drop the padding bits of the last character
     if b_matrix:
         values = []
         for value in list(data):

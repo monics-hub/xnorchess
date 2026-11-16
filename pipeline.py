@@ -1,8 +1,10 @@
 import torch
 import torch.nn as nn
 import numpy as np
-arrays_dir = "arrays\\"
-data_dir = "data\\"
+import os
+from settings import config
+arrays_dir = os.path.join(config["arrays_dir"], "")
+data_dir = os.path.join(config["data_dir"], "")
 torch.set_printoptions(threshold=10_000)
 
 class ValueHead(nn.Module):
@@ -15,7 +17,7 @@ class ValueHead(nn.Module):
         self.conv.weight = nn.Parameter(conv_weight)
         self.conv.bias = nn.Parameter(conv_bias)
 
-        self.bn = nn.BatchNorm2d(num_features = 3, eps=1e-4)
+        self.bn = nn.BatchNorm2d(num_features = 1, eps=1e-4)   # the value head has 1 channel
         batch_weight = torch.from_numpy(np.load(arrays_dir + "value2_batch_weight.npy"))
         batch_bias = torch.from_numpy(np.load(arrays_dir + "value2_batch_bias.npy"))
         self.bn.weight = nn.Parameter(batch_weight)
@@ -42,7 +44,7 @@ class ValueHead(nn.Module):
         x = self.conv(x)
         x = self.bn(x)
         x = self.relu1(x)
-        x = x.view(10, 64)
+        x = x.reshape(x.shape[0], 64)
         x = self.fc1(x)
         x = self.relu2(x)
         x = self.fc2(x)
@@ -50,8 +52,7 @@ class ValueHead(nn.Module):
         print(x)
         return x
     
-value_net = ValueHead(24)
+value_net = ValueHead(config["num_filters"])
 value_net.eval()
-input_array = np.fromfile(data_dir + "value0_input.bin", dtype=np.float32)
-input_array = np.reshape(input_array, (10, 24, 8, 8))
+input_array = np.load(arrays_dir + "value0_input.npy").astype(np.float32)
 value_net(torch.from_numpy(input_array))

@@ -1,10 +1,9 @@
-import sys, math, yaml
+import sys, math
 from Chessnut import Game
 import numpy as np
 import torch
 
-with open('config.yml', 'r') as file:
-    config = yaml.safe_load(file)
+from settings import config
 cuda = config["cuda"]
 
 
@@ -252,7 +251,7 @@ def decodePolicyOutput(game, policy):
         game (Chessnut.Game) the board
         policy (numpy.array) the policy output
     """
-    move_probabilities = np.zeros(200, dtype=np.float32)
+    move_probabilities = np.zeros(256, dtype=np.float32)
     num_moves = 0
 
     for idx, move in enumerate(game.get_moves()):
@@ -314,7 +313,7 @@ def callNeuralNetworkBatched(boards, neuralNetwork):
         inputs = inputs.cuda()
         masks = masks.cuda()
     value, policy = neuralNetwork(inputs, policyMask=masks)
-    move_probabilities = np.zeros((num_inputs, 200), dtype=np.float32)
+    move_probabilities = np.zeros((num_inputs, 256), dtype=np.float32)
     value = value.cpu().numpy().reshape((num_inputs))
     policy = policy.cpu().numpy()
 

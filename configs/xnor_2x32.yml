@@ -1,0 +1,7 @@
+# Bigger binary bot: 2 residual blocks x 32 filters (~2.5x the weights of 1x24,
+# still ~12 KB as bits). Stronger evaluation, ~2x slower per position.
+base: ../config.yml
+num_blocks: 2
+num_filters: 32
+run_name: xnor_2x32
+model: ../models/xnor_2x32/latest.pt

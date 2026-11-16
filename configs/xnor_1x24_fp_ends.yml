@@ -1,0 +1,8 @@
+# XNOR-Net paper recipe: binary body, but the first (input) convolution and the
+# last (policy) convolution stay full precision. The policy kernel drops to 1x1
+# so the full-precision weights stay small (24x72 = 1,728 weights).
+base: ../config.yml
+full_precision_first_last: True
+policy_conv_kernel_size: 1
+run_name: xnor_1x24_fp_ends
+model: ../models/xnor_1x24_fp_ends/latest.pt

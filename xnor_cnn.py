@@ -44,8 +44,13 @@ class XNORConv2d(nn.Module):
           self.conv.bias.data.zero_()
         self.fp_weights = nn.Parameter(zeros(self.conv.weight.size()))
         self.fp_weights.data.copy_(self.conv.weight.data)
-    
+        self._cache_version = None
+
     def forward(self, x:torch.Tensor) -> torch.Tensor:
+        # In eval mode the binarised weights only change when fp_weights is
+        # modified (e.g. load_state_dict), so they are computed once and cached.
+        if not self.training and self._cache_version == self.fp_weights._version:
+            return self.conv(x)
         """
             - self.fp_weights: is a (Parameter)
             - self.fp_weights.data: is a (Tensor)
@@ -64,6 +69,7 @@ class XNORConv2d(nn.Module):
         self.b_matrix = self.fp_weights.data.sign()
         # Make the convolution: equation(2)
         self.conv.weight.data.copy_(self.b_matrix * self.alpha.view(-1, 1, 1, 1))
+        self._cache_version = None if self.training else self.fp_weights._version
         x = self.conv(x)
         return x
 
@@ -88,12 +94,16 @@ class XNORLinear(nn.Module):
         self.linear = nn.Linear(in_features = in_features, out_features = out_features, bias = bias)
         self.fp_weights = nn.Parameter(zeros(self.linear.weight.size()))
         self.fp_weights.data.copy_(self.linear.weight.data)
+        self._cache_version = None
 
     def forward(self, x):
+        if not self.training and self._cache_version == self.fp_weights._version:
+            return self.linear(x)
         self.fp_weights.data = self.fp_weights.data - self.fp_weights.data.mean(1, keepdim = True)
         self.fp_weights.data.clamp_(-1, 1)
         self.mean_val = self.fp_weights.abs().view(self.out_features, -1).mean(1, keepdim=True)
         self.linear.weight.data.copy_(self.fp_weights.data.sign() * self.mean_val.view(-1, 1))
+        self._cache_version = None if self.training else self.fp_weights._version
         x = self.linear(x)
         return x
 
@@ -109,3 +119,18 @@ class XNORLinear(nn.Module):
         self.fp_weights.grad = binary_grad + mean_grad
         self.fp_weights.grad = self.fp_weights.grad * self.fp_weights.data[0].nelement() * (1-1/self.fp_weights.data.size(1))
         return
+
+
+def xnor_layers(model):
+    """All binarised layers of a model."""
+    return [m for m in model.modules() if isinstance(m, (XNORConv2d, XNORLinear))]
+
+
+def shadow_weights(model):
+    """The conv.weight / linear.weight tensors of binarised layers. They are
+    overwritten with sign(W)*alpha on every forward pass, so the optimiser must
+    not update them (only fp_weights is trained)."""
+    out = []
+    for m in xnor_layers(model):
+        out.append(m.conv.weight if isinstance(m, XNORConv2d) else m.linear.weight)
+    return out
