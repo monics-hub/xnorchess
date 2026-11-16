@@ -23,7 +23,7 @@ import yaml
 
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_CONFIG = os.path.join(PROJECT_DIR, "config.yml")
-PATH_KEYS = ("dataset_dir", "prepared_dir", "data_dir", "arrays_dir", "models_dir", "model")
+PATH_KEYS = ("dataset_dir", "prepared_dir", "data_dir", "arrays_dir", "models_dir", "model", "c_model")
 
 
 def use_config_from_argv():

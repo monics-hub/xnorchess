@@ -38,7 +38,9 @@ Chess/
     ├── alpha_net.py, resnet.py, xnor_cnn.py, MCTS.py, encoder.py   the bot itself
     ├── CCRLDataset.py    32-byte position format (+ a self-test)
     ├── model_io.py, settings.py, debug_dump.py   helpers
-    ├── cpp/              the unfinished C++ port (unchanged)
+    ├── c/                the C port: same config, data and weights; trains, plays, packs for Kaggle
+    │                     (c/README.md)
+    ├── cpp/              the old unfinished C++ prototype (unchanged, replaced by c/)
     └── models/           checkpoints (your 2025 models are here too)
 ```
 
@@ -360,6 +362,28 @@ linrock's reference: his whole submission (engine + network) is 65,494 bytes
 - `text_to_bits.py` could not read files written by `bits_to_text.py` (header
   format); `analyze.py` exported all 294,912 policy weights as "alphas" instead
   of one per row, and skipped the first convolution.
+
+## 9b. Python changes made with the C port (Nov 2026)
+
+- `export_weights.py` now starts the packed file with a 44-byte header
+  (`XNC1` + architecture), so the C engine can load networks trained in Python.
+- `MCTS.py`: a leaf that is checkmate or stalemate is scored directly (0 / 0.5)
+  instead of being sent to the network, so a mate in one is seen on the first
+  visit. The C search does the same.
+- `config.yml` has three C-only keys at the end (`c_model`, `mcts_memory_kb`,
+  `c_save_every_minutes`); Python ignores them.
+
+## 9c. The C bot
+
+Everything in this manual (prepare, train, resume, profiles, play, matches
+against linrock, Kaggle checks) also exists in C, driven by the same
+`config.yml`. See **[c/README.md](c/README.md)**. In short:
+
+```bash
+c/xnorc train                 # or --resume, --benchmark, --config configs/<name>.yml
+c/xnorc play
+c/check_requirements.py
+```
 
 ## 10. Commits
 

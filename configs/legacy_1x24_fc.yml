@@ -6,3 +6,5 @@ model: ../models/model_1x24x1000.pt
 policy_head: fc
 resnet_batchnorm: False
 run_name: legacy_1x24_fc
+# C engine: export the old checkpoint first (./xnor.sh export_weights.py --config configs/legacy_1x24_fc.yml)
+c_model: ../models/model_1x24x1000.packed.bin

@@ -154,3 +154,20 @@ uci_move_overhead_ms: 50
 uci_kaggle_delay_ms: 100
 # Kaggle's simple delay: the first 0.1 s of every move is free, so the bot may
 # spend it on top of its normal budget. Set 0 for ordinary clocks.
+
+# C PORT (c/xnorc) ----------------------------------------------------------------
+# The C bot reads this same file: every key above means the same thing there
+# (data, architecture, training, playing). Only these keys are C-specific.
+
+c_model: null
+# weights the C engine plays with (xnorc uci / play / export, c/package.sh).
+# null = <models_dir>/<run_name>/latest.ckpt (written by `xnorc train`).
+# May also be a .packed.bin from export_weights.py (a Python-trained network).
+
+mcts_memory_kb: 1536
+# memory for the C engine's search tree. Kaggle allows 5 MiB for the whole bot;
+# when the tree is full the engine plays its best move so far.
+
+c_save_every_minutes: 15
+# `xnorc train` also refreshes latest.ckpt this often (and on Ctrl+C), so
+# `xnorc train --resume` continues from the exact batch where it stopped.

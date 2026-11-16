@@ -21,6 +21,20 @@ def isDraw(board):
             or board.is_repetition(3))
 
 
+def leafTerminalQ(board):
+    """
+    Value, for the side to move, of a newly reached leaf whose game is over, or
+    None if the network must evaluate it: 0.5 for draws by rule and stalemate,
+    0 if checkmated. (Scoring mates here, instead of asking the network, lets the
+    search see a mate in one on the first visit.)
+    """
+    if isDraw(board):
+        return 0.5
+    if not any(board.generate_legal_moves()):
+        return 0. if board.is_check() else 0.5
+    return None
+
+
 def terminalQ(board):
     """
     Win probability, for the side to move, of a position where the game is over:
@@ -247,12 +261,16 @@ class Edge:
             return False
 
 
-    def expandDraw(self):
-        """Attach a terminal draw node. Returns True if the edge was unexpanded."""
+    def expandTerminal(self, q):
+        """Attach a node without moves worth q (finished game). Returns True if the edge was unexpanded."""
         if self.child == None:
-            self.child = Node.terminal(0.5)
+            self.child = Node.terminal(q)
             return True
         return False
+
+    def expandDraw(self):
+        """Attach a terminal draw node. Returns True if the edge was unexpanded."""
+        return self.expandTerminal(0.5)
 
 
     def getChild(self):
@@ -355,9 +373,10 @@ class Root( Node ):
         self.selectTask(board, node_path, edge_path)
         edge = edge_path[-1]
 
-        if edge != None and isDraw(board):
-            edge.expandDraw()
-            new_Q = 0.5
+        leaf_q = leafTerminalQ(board) if edge != None else None
+        if leaf_q is not None:
+            edge.expandTerminal(leaf_q)
+            new_Q = 1. - leaf_q
 
         elif edge != None:
             value, move_probabilities = encoder.callNeuralNetwork( board, neuralNetwork )
@@ -408,11 +427,12 @@ class Root( Node ):
         for i in range(num_parallel_rollouts):
             threads[ i ].join()
 
-        # Only leaves that need the network are sent to it (draws by rule and
-        # finished games are scored directly).
-        draws = [edge_paths[i][-1] != None and isDraw(boards[i]) for i in range(num_parallel_rollouts)]
+        # Only leaves that need the network are sent to it (draws by rule,
+        # checkmates and stalemates are scored directly).
+        leaf_q = [leafTerminalQ(boards[i]) if edge_paths[i][-1] != None else None
+                  for i in range(num_parallel_rollouts)]
         needs_net = [i for i in range(num_parallel_rollouts)
-                     if edge_paths[i][-1] != None and not draws[i]]
+                     if edge_paths[i][-1] != None and leaf_q[i] is None]
         if needs_net:
             values, move_probabilities = encoder.callNeuralNetworkBatched(
                 [boards[i] for i in needs_net], neuralNetwork)
@@ -421,10 +441,10 @@ class Root( Node ):
         for i in range(num_parallel_rollouts):
             edge = edge_paths[i][-1]
             board = boards[i]
-            if edge != None and draws[i]:
-                if not edge.expandDraw():
+            if leaf_q[i] is not None:
+                if not edge.expandTerminal(leaf_q[i]):
                     self.same_paths += 1
-                new_Q = 0.5
+                new_Q = 1. - leaf_q[i]
 
             elif edge != None:
                 k = net_out[i]

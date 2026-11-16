@@ -5,8 +5,10 @@ still play the same moves.
 
     python3 export_weights.py [--config configs/<name>.yml] [--model path.pt] [--out file.bin]
 
-Format (little-endian, layers in network order, no header -- the C++ side
-knows the architecture):
+Format (little-endian):
+    header: b"XNC1" + 20 x uint16 architecture fields (arch_header below), so the
+            C engine (c/xnorc, c/package.sh) knows the network shape
+    then the layers in network order:
     binary layer (XNORConv2d / XNORLinear):
         alpha   float16[out]                per-output-channel scale
         signs   bits[out * fan_in]          1 = +alpha, 0 = -alpha (8 weights per byte)
@@ -42,6 +44,22 @@ from xnor_cnn import XNORConv2d, XNORLinear
 
 KIB = 1024
 BUDGET = 64 * KIB
+MAGIC = b"XNC1"
+
+
+def arch_header():
+    """20 little-endian uint16 fields describing the network (same order as c/src/net.c)."""
+    fc = config.get("policy_head", "conv") == "fc"
+    pk = config.get("policy_fc_conv_kernel_size", 1) if fc else config["policy_conv_kernel_size"]
+    xnor = int(bool(config["xnor_net"]))
+    fields = [1, xnor, int(bool(config.get("full_precision_first_last", False))), int(fc),
+              config["num_blocks"], config["num_filters"], config["input_planes"],
+              config["alpha_kernel_size"], config["resnet_kernel_size"],
+              int(bool(config.get("resnet_batchnorm", True))), config["value_conv_kernel_size"],
+              config["value_conv_output_channels"], config["value_linear_mid"],
+              config["value_linear_out"], pk, config["policy_conv_output_channels"],
+              config["policy_linear_output_channels"], xnor, 0, 0]
+    return MAGIC + np.array(fields, dtype="<u2").tobytes()
 
 
 def layers_in_order(model):
@@ -66,7 +84,7 @@ def warm_up(model):
 
 def pack(model):
     warm_up(model)
-    parts, table = [], []
+    parts, table = [arch_header()], []
     for name, m in layers_in_order(model):
         if isinstance(m, (XNORConv2d, XNORLinear)):
             inner = m.conv if isinstance(m, XNORConv2d) else m.linear
@@ -98,7 +116,7 @@ def unpack_into(model, payload):
     """Inverse of pack(): returns a copy of `model` running on the packed weights."""
     clone = copy.deepcopy(model)
     warm_up(clone)
-    pos = 0
+    pos = len(arch_header()) if payload[:4] == MAGIC else 0
 
     def take(n):
         nonlocal pos

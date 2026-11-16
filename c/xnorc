@@ -1,0 +1,11 @@
+#!/bin/bash
+# The C xnorchess bot. Builds c/bin/xnorc first when the sources changed, then runs it.
+#   c/xnorc <command> [--config configs/<name>.yml] [options]     (see c/README.md)
+#   c/xnorc prepare | train [--resume] | uci | play | export | eval | selftest | config
+set -eu
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN="$HERE/bin/xnorc"
+if [ ! -x "$BIN" ] || [ -n "$(find "$HERE/src" "$HERE/Makefile" -newer "$BIN" 2>/dev/null | head -1)" ]; then
+  "$HERE/build.sh" >&2
+fi
+exec "$BIN" "$@"

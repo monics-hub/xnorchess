@@ -20,6 +20,9 @@ Quick start (from this folder; needs podman or docker):
 ./xnor.sh check_requirements.py   # size / RAM / time vs the Kaggle limits
 ```
 
+The same bot in C (trains, plays, fits the Kaggle limits): see
+**[c/README.md](c/README.md)** — `c/xnorc train`, `c/xnorc play`, `c/check_requirements.py`.
+
 Based on [jackdawkins11/pytorch-alpha-zero](https://github.com/jackdawkins11/pytorch-alpha-zero)
 (network, MCTS, encoder) and
 [lucamocerino/Binary-Neural-Networks-PyTorch-1.0](https://github.com/lucamocerino/Binary-Neural-Networks-PyTorch-1.0)
