@@ -1,0 +1,10 @@
+{"epoch": 1, "step": 78125, "validation": {"value_mse": 0.6712900478172302, "policy_ce": 3.5764339060211183, "policy_top1": 0.13616}}
+{"epoch": 2, "step": 156250, "validation": {"value_mse": 0.9059823261070251, "policy_ce": 3.7786597663879395, "policy_top1": 0.13173}}
+{"epoch": 3, "step": 234375, "validation": {"value_mse": 0.7321684010505676, "policy_ce": 3.6094678717803954, "policy_top1": 0.13167}}
+{"epoch": 4, "step": 312500, "validation": {"value_mse": 1.1084195291900634, "policy_ce": 3.6684386300659177, "policy_top1": 0.13761}}
+{"epoch": 5, "step": 390625, "validation": {"value_mse": 1.1485644534301758, "policy_ce": 3.6771308399200437, "policy_top1": 0.14141}}
+{"epoch": 6, "step": 468750, "validation": {"value_mse": 0.7590467343139649, "policy_ce": 3.5780965017700197, "policy_top1": 0.14744}}
+{"epoch": 7, "step": 546875, "validation": {"value_mse": 0.8187469530677796, "policy_ce": 3.6870636546325684, "policy_top1": 0.14873}}
+{"epoch": 8, "step": 625000, "validation": {"value_mse": 0.7503427322387696, "policy_ce": 3.6755376052856445, "policy_top1": 0.11804}}
+{"epoch": 9, "step": 703125, "validation": {"value_mse": 0.6972837993240356, "policy_ce": 3.5771306648254395, "policy_top1": 0.13527}}
+{"epoch": 10, "step": 781250, "validation": {"value_mse": 1.0407794477081298, "policy_ce": 3.53092139175415, "policy_top1": 0.13994}}
