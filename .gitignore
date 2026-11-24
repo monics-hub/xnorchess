@@ -1,6 +1,13 @@
+# All ignore rules for xnorchess live in this one file.
+# Rules without a slash in the middle match at any depth.
+
 reactFrontent/
 static/
 weights/
 __pycache__/
 arrays/
 data/
+
+# c: MCTS engine build outputs
+c/**/bin/
+c/**/build/
